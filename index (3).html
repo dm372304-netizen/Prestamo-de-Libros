@@ -1,0 +1,726 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>SIGPREB — Sistema de Gestión de Préstamos Bibliográficos</title>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet"/>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --ink: #0f1923; --ink2: #1e2d3d; --paper: #f5f2eb; --white: #ffffff;
+      --accent: #1a56db; --accent2: #0e3a9e; --accent-light: #eff6ff;
+      --success: #059669; --success-light: #ecfdf5;
+      --danger: #dc2626; --danger-light: #fef2f2;
+      --warning: #d97706; --warning-light: #fffbeb;
+      --muted: #6b7280; --border: #e5e7eb;
+      --mono: 'IBM Plex Mono', monospace; --sans: 'Inter', sans-serif;
+      --radius: 8px;
+      --shadow: 0 1px 3px rgba(0,0,0,.1), 0 1px 2px rgba(0,0,0,.06);
+      --shadow-lg: 0 10px 15px -3px rgba(0,0,0,.1), 0 4px 6px -2px rgba(0,0,0,.05);
+    }
+    html { scroll-behavior: smooth; }
+    body { font-family: var(--sans); background: #f0f4f8; color: var(--ink); line-height: 1.6; min-height: 100vh; }
+
+    /* TOAST */
+    #toast-container { position: fixed; top: 1.25rem; right: 1.25rem; z-index: 9999; display: flex; flex-direction: column; gap: .5rem; }
+    .toast { background: var(--white); border-radius: var(--radius); padding: .9rem 1.25rem; box-shadow: var(--shadow-lg); display: flex; align-items: center; gap: .75rem; min-width: 280px; animation: slideIn .3s ease; font-size: .875rem; border-left: 4px solid; }
+    .toast.success { border-color: var(--success); }
+    .toast.error { border-color: var(--danger); }
+    .toast.info { border-color: var(--accent); }
+    @keyframes slideIn { from { transform: translateX(120%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+
+    /* LOGIN */
+    #login-page { min-height: 100vh; display: flex; align-items: center; justify-content: center; background: var(--ink); position: relative; overflow: hidden; }
+    #login-page::before { content: ''; position: absolute; inset: 0; background: repeating-linear-gradient(0deg, transparent, transparent 59px, rgba(255,255,255,.03) 59px, rgba(255,255,255,.03) 60px), repeating-linear-gradient(90deg, transparent, transparent 59px, rgba(255,255,255,.03) 59px, rgba(255,255,255,.03) 60px); }
+    #login-page::after { content: ''; position: absolute; width: 600px; height: 600px; background: radial-gradient(circle, rgba(26,86,219,.15) 0%, transparent 70%); top: -100px; left: -100px; }
+    .login-card { background: var(--white); border-radius: 16px; padding: 3rem; width: 100%; max-width: 420px; box-shadow: 0 25px 50px rgba(0,0,0,.4); position: relative; z-index: 1; }
+    .login-brand { text-align: center; margin-bottom: 2rem; }
+    .logo-icon { width: 64px; height: 64px; background: var(--ink); border-radius: 14px; display: flex; align-items: center; justify-content: center; margin: 0 auto 1rem; font-family: var(--mono); font-size: 1.1rem; font-weight: 600; color: #60a5fa; }
+    .login-brand h1 { font-size: 1.5rem; font-weight: 700; }
+    .login-brand p { font-size: .8rem; color: var(--muted); margin-top: .25rem; }
+    .login-tabs { display: flex; gap: 0; margin-bottom: 1.75rem; background: #f3f4f6; border-radius: 8px; padding: 4px; }
+    .login-tab { flex: 1; padding: .5rem; border: none; background: none; cursor: pointer; border-radius: 6px; font-size: .85rem; font-weight: 500; color: var(--muted); transition: all .2s; }
+    .login-tab.active { background: var(--white); color: var(--ink); box-shadow: var(--shadow); }
+    .login-field { margin-bottom: 1.1rem; }
+    .login-field label { display: block; font-size: .8rem; font-weight: 600; color: #374151; margin-bottom: .4rem; }
+    .input-wrap { position: relative; }
+    .input-icon { position: absolute; left: .9rem; top: 50%; transform: translateY(-50%); color: var(--muted); font-size: .9rem; pointer-events: none; }
+    .login-field input, .login-field select { width: 100%; padding: .7rem .9rem .7rem 2.4rem; border: 1.5px solid var(--border); border-radius: var(--radius); font-family: var(--sans); font-size: .9rem; transition: border-color .2s, box-shadow .2s; background: #fafafa; }
+    .login-field input:focus, .login-field select:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px rgba(26,86,219,.1); background: var(--white); }
+    .btn-login { width: 100%; padding: .85rem; background: var(--ink); color: var(--white); font-weight: 700; font-size: .95rem; border: none; border-radius: var(--radius); cursor: pointer; transition: background .2s; margin-top: .5rem; }
+    .btn-login:hover { background: var(--ink2); }
+    .login-hint { text-align: center; margin-top: 1rem; font-size: .78rem; color: var(--muted); }
+
+    /* APP */
+    #app { display: none; min-height: 100vh; }
+    .sidebar { position: fixed; top: 0; left: 0; bottom: 0; width: 240px; background: var(--ink); z-index: 100; display: flex; flex-direction: column; }
+    .sidebar-brand { padding: 1.5rem; border-bottom: 1px solid rgba(255,255,255,.08); }
+    .brand-text { font-family: var(--mono); font-size: 1rem; font-weight: 600; color: var(--white); }
+    .brand-text span { color: #60a5fa; }
+    .brand-sub { font-size: .7rem; color: #9ca3af; margin-top: .15rem; }
+    .sidebar-nav { flex: 1; padding: 1rem 0; overflow-y: auto; }
+    .nav-section { padding: .25rem 1.25rem; font-size: .65rem; font-weight: 600; color: #4b5563; text-transform: uppercase; letter-spacing: .1em; margin-top: .75rem; }
+    .nav-item { display: flex; align-items: center; gap: .75rem; padding: .65rem 1.25rem; color: #9ca3af; font-size: .875rem; cursor: pointer; transition: all .15s; border: none; background: none; width: 100%; text-align: left; border-left: 3px solid transparent; }
+    .nav-item:hover { color: var(--white); background: rgba(255,255,255,.05); }
+    .nav-item.active { color: var(--white); background: rgba(26,86,219,.2); border-left-color: #60a5fa; }
+    .sidebar-user { padding: 1rem 1.25rem; border-top: 1px solid rgba(255,255,255,.08); display: flex; align-items: center; gap: .75rem; }
+    .user-avatar { width: 36px; height: 36px; border-radius: 50%; background: var(--accent); display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: .85rem; color: var(--white); flex-shrink: 0; }
+    .user-name { font-size: .8rem; font-weight: 600; color: var(--white); }
+    .user-role { font-size: .7rem; color: #9ca3af; }
+    .btn-logout { margin-left: auto; background: none; border: none; color: #6b7280; cursor: pointer; padding: .35rem; border-radius: 4px; transition: color .2s; font-size: 1rem; }
+    .btn-logout:hover { color: #ef4444; }
+    .main { margin-left: 240px; min-height: 100vh; }
+    .topbar { background: var(--white); border-bottom: 1px solid var(--border); padding: 0 2rem; height: 60px; display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; z-index: 50; }
+    .topbar h2 { font-size: 1rem; font-weight: 600; }
+    .badge-role { font-family: var(--mono); font-size: .7rem; background: var(--accent-light); color: var(--accent); padding: .25rem .6rem; border-radius: 4px; font-weight: 600; }
+    .content { padding: 2rem; }
+    .view { display: none; }
+    .view.active { display: block; }
+
+    /* STATS */
+    .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem; margin-bottom: 2rem; }
+    .stat-card { background: var(--white); border-radius: var(--radius); padding: 1.5rem; box-shadow: var(--shadow); display: flex; align-items: center; gap: 1rem; }
+    .stat-icon { width: 48px; height: 48px; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 1.25rem; flex-shrink: 0; }
+    .si-blue { background: var(--accent-light); color: var(--accent); }
+    .si-green { background: var(--success-light); color: var(--success); }
+    .si-yellow { background: var(--warning-light); color: var(--warning); }
+    .si-red { background: var(--danger-light); color: var(--danger); }
+    .stat-num { font-size: 1.75rem; font-weight: 700; font-family: var(--mono); line-height: 1; }
+    .stat-label { font-size: .75rem; color: var(--muted); margin-top: .2rem; }
+
+    /* CARD */
+    .card { background: var(--white); border-radius: var(--radius); box-shadow: var(--shadow); overflow: hidden; margin-bottom: 1.5rem; }
+    .card-header { padding: 1.25rem 1.5rem; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .75rem; }
+    .card-header h3 { font-size: .95rem; font-weight: 600; }
+
+    /* FORM */
+    .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1.1rem; }
+    .form-full { grid-column: 1 / -1; }
+    .field label { display: block; font-size: .78rem; font-weight: 600; color: #374151; margin-bottom: .35rem; }
+    .db-hint { font-family: var(--mono); font-size: .65rem; color: var(--muted); background: #f3f4f6; padding: .1rem .35rem; border-radius: 3px; margin-left: .3rem; }
+    .field input, .field select, .field textarea { width: 100%; padding: .65rem .9rem; border: 1.5px solid var(--border); border-radius: var(--radius); font-family: var(--sans); font-size: .875rem; transition: border-color .2s; background: #fafafa; }
+    .field input:focus, .field select:focus, .field textarea:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px rgba(26,86,219,.1); background: var(--white); }
+    .field textarea { resize: vertical; min-height: 80px; }
+    .field-hint { font-size: .72rem; color: var(--muted); margin-top: .3rem; }
+
+    /* BUTTONS */
+    .btn { display: inline-flex; align-items: center; gap: .5rem; padding: .65rem 1.25rem; border-radius: var(--radius); font-size: .875rem; font-weight: 600; cursor: pointer; border: none; transition: all .2s; }
+    .btn-primary-sm { background: var(--accent); color: var(--white); }
+    .btn-primary-sm:hover { background: var(--accent2); }
+    .btn-success { background: var(--success); color: var(--white); }
+    .btn-success:hover { background: #047857; }
+    .btn-danger { background: var(--danger); color: var(--white); }
+    .btn-ghost { background: var(--white); color: var(--ink); border: 1.5px solid var(--border); }
+    .btn-ghost:hover { background: #f9fafb; }
+
+    /* TABLE */
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: .85rem; }
+    thead th { background: #f9fafb; padding: .75rem 1rem; text-align: left; font-size: .75rem; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; border-bottom: 1px solid var(--border); }
+    tbody td { padding: .85rem 1rem; border-bottom: 1px solid #f3f4f6; vertical-align: middle; }
+    tbody tr:last-child td { border-bottom: none; }
+    tbody tr:hover td { background: #fafafa; }
+
+    /* BADGES */
+    .badge { display: inline-flex; align-items: center; gap: .3rem; padding: .25rem .6rem; border-radius: 20px; font-size: .72rem; font-weight: 600; }
+    .badge::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+    .bg { background: var(--success-light); color: var(--success); }
+    .bb { background: var(--accent-light); color: var(--accent); }
+    .br { background: var(--danger-light); color: var(--danger); }
+    .by { background: var(--warning-light); color: var(--warning); }
+    .bgr { background: #f3f4f6; color: var(--muted); }
+
+    /* LOADING / EMPTY */
+    .loading { text-align: center; padding: 2rem; color: var(--muted); font-size: .875rem; }
+    .spinner { display: inline-block; width: 18px; height: 18px; border: 2px solid var(--border); border-top-color: var(--accent); border-radius: 50%; animation: spin .6s linear infinite; vertical-align: middle; margin-right: .4rem; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .empty { text-align: center; padding: 3rem; color: var(--muted); }
+
+    /* SECTION HEADER */
+    .sec-hdr { display: flex; align-items: center; justify-content: space-between; margin-bottom: 1.5rem; flex-wrap: wrap; gap: 1rem; }
+    .sec-hdr h2 { font-size: 1.25rem; font-weight: 700; }
+    .sec-hdr p { font-size: .8rem; color: var(--muted); margin-top: .1rem; }
+
+    /* MODAL */
+    .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,.5); z-index: 200; display: none; align-items: center; justify-content: center; padding: 1rem; }
+    .modal-overlay.open { display: flex; }
+    .modal { background: var(--white); border-radius: 12px; width: 100%; max-width: 520px; max-height: 90vh; overflow-y: auto; box-shadow: 0 25px 50px rgba(0,0,0,.3); animation: modalIn .25s ease; }
+    @keyframes modalIn { from { transform: scale(.95); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+    .modal-header { padding: 1.5rem; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; }
+    .modal-header h3 { font-size: 1rem; font-weight: 700; }
+    .modal-body { padding: 1.5rem; }
+    .modal-footer { padding: 1rem 1.5rem; border-top: 1px solid var(--border); display: flex; gap: .75rem; justify-content: flex-end; }
+    .btn-close { background: none; border: none; font-size: 1.25rem; cursor: pointer; color: var(--muted); }
+    .btn-close:hover { color: var(--ink); }
+
+    /* SEARCH */
+    .search-box { padding: .5rem .9rem .5rem 2.4rem; border: 1.5px solid var(--border); border-radius: var(--radius); font-size: .85rem; width: 220px; font-family: var(--sans); background: #fafafa; }
+    .search-box:focus { outline: none; border-color: var(--accent); }
+    .search-wrap { position: relative; }
+    .search-icon { position: absolute; left: .9rem; top: 50%; transform: translateY(-50%); color: var(--muted); font-size: .8rem; pointer-events: none; }
+
+    @media (max-width: 768px) {
+      .sidebar { transform: translateX(-100%); }
+      .main { margin-left: 0; }
+      .form-grid { grid-template-columns: 1fr; }
+      .stats-grid { grid-template-columns: 1fr 1fr; }
+    }
+  </style>
+</head>
+<body>
+<div id="toast-container"></div>
+
+<!-- LOGIN -->
+<div id="login-page">
+  <div class="login-card">
+    <div class="login-brand">
+      <div class="logo-icon">SIG</div>
+      <h1>SIGPREB</h1>
+      <p>Sistema de Gestión de Préstamos Bibliográficos</p>
+    </div>
+    <div class="login-tabs">
+      <button class="login-tab active" onclick="switchTab('login')">Iniciar Sesión</button>
+      <button class="login-tab" onclick="switchTab('register')">Registrarse</button>
+    </div>
+    <div id="tab-login">
+      <div class="login-field">
+        <label>Correo electrónico</label>
+        <div class="input-wrap">
+          <span class="input-icon">📧</span>
+          <input type="email" id="login-email" placeholder="bibliotecaria@sigpreb.bo"/>
+        </div>
+      </div>
+      <div class="login-field">
+        <label>Contraseña</label>
+        <div class="input-wrap">
+          <span class="input-icon">🔒</span>
+          <input type="password" id="login-password" placeholder="••••••••"/>
+        </div>
+      </div>
+      <button class="btn-login" onclick="handleLogin()" id="login-btn">Ingresar al Sistema</button>
+      <p class="login-hint">Regístrate primero si es tu primera vez</p>
+    </div>
+    <div id="tab-register" style="display:none;">
+      <div class="login-field">
+        <label>Nombre completo</label>
+        <div class="input-wrap">
+          <span class="input-icon">👤</span>
+          <input type="text" id="reg-name" placeholder="Tu nombre completo"/>
+        </div>
+      </div>
+      <div class="login-field">
+        <label>Correo electrónico</label>
+        <div class="input-wrap">
+          <span class="input-icon">📧</span>
+          <input type="email" id="reg-email" placeholder="correo@ejemplo.com"/>
+        </div>
+      </div>
+      <div class="login-field">
+        <label>Contraseña (mín. 6 caracteres)</label>
+        <div class="input-wrap">
+          <span class="input-icon">🔒</span>
+          <input type="password" id="reg-password" placeholder="••••••••"/>
+        </div>
+      </div>
+      <div class="login-field">
+        <label>Rol</label>
+        <div class="input-wrap">
+          <span class="input-icon">🪪</span>
+          <select id="reg-role" style="padding-left:2.4rem;">
+            <option value="Bibliotecaria">Bibliotecaria (Admin)</option>
+            <option value="Docente">Docente</option>
+            <option value="Director">Director</option>
+          </select>
+        </div>
+      </div>
+      <button class="btn-login" onclick="handleRegister()">Crear Cuenta</button>
+    </div>
+  </div>
+</div>
+
+<!-- APP -->
+<div id="app">
+  <aside class="sidebar">
+    <div class="sidebar-brand">
+      <div class="brand-text"><span>SIG</span>PREB</div>
+      <div class="brand-sub">Gestión Bibliográfica · Franz Tamayo</div>
+    </div>
+    <nav class="sidebar-nav">
+      <div class="nav-section">Principal</div>
+      <button class="nav-item active" onclick="showView('dashboard')">📊 Dashboard</button>
+      <div class="nav-section">Gestión</div>
+      <button class="nav-item" onclick="showView('prestamos')">📋 Préstamos</button>
+      <button class="nav-item" onclick="showView('libros')">📚 Libros</button>
+      <button class="nav-item" onclick="showView('usuarios')">👥 Usuarios</button>
+      <div class="nav-section">Reportes</div>
+      <button class="nav-item" onclick="showView('reportes')">📈 Reportes</button>
+    </nav>
+    <div class="sidebar-user">
+      <div class="user-avatar" id="user-avatar">B</div>
+      <div>
+        <div class="user-name" id="user-name-display">Usuario</div>
+        <div class="user-role" id="user-role-display">Rol</div>
+      </div>
+      <button class="btn-logout" onclick="handleLogout()" title="Cerrar sesión">🚪</button>
+    </div>
+  </aside>
+
+  <main class="main">
+    <div class="topbar">
+      <h2 id="page-title">Dashboard</h2>
+      <span class="badge-role" id="topbar-role">Admin</span>
+    </div>
+    <div class="content">
+
+      <!-- DASHBOARD -->
+      <div class="view active" id="view-dashboard">
+        <div class="stats-grid">
+          <div class="stat-card"><div class="stat-icon si-blue">📚</div><div><div class="stat-num" id="stat-libros">—</div><div class="stat-label">Libros registrados</div></div></div>
+          <div class="stat-card"><div class="stat-icon si-green">✅</div><div><div class="stat-num" id="stat-disponibles">—</div><div class="stat-label">Libros disponibles</div></div></div>
+          <div class="stat-card"><div class="stat-icon si-yellow">⏳</div><div><div class="stat-num" id="stat-activos">—</div><div class="stat-label">Préstamos activos</div></div></div>
+          <div class="stat-card"><div class="stat-icon si-red">⚠️</div><div><div class="stat-num" id="stat-mora">—</div><div class="stat-label">En mora</div></div></div>
+        </div>
+        <div class="card">
+          <div class="card-header"><h3>📋 Últimos préstamos registrados</h3></div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Usuario</th><th>Libro</th><th>F. Préstamo</th><th>F. Devolución</th><th>Estado</th></tr></thead>
+              <tbody id="dash-prestamos"><tr><td colspan="5" class="loading"><span class="spinner"></span>Cargando datos...</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- PRESTAMOS -->
+      <div class="view" id="view-prestamos">
+        <div class="sec-hdr">
+          <div><h2>Préstamos</h2><p>RF01 · RF02 · RF03 — Registra y gestiona préstamos bibliográficos</p></div>
+          <button class="btn btn-primary-sm" onclick="openModal('modal-prestamo')">+ Nuevo Préstamo</button>
+        </div>
+        <div class="card">
+          <div class="card-header">
+            <h3>Todos los préstamos</h3>
+            <div class="search-wrap"><span class="search-icon">🔍</span><input class="search-box" type="text" placeholder="Buscar préstamo..." oninput="filterTable(this,'tbl-prestamos')"/></div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>#</th><th>Usuario</th><th>Libro</th><th>F. Préstamo</th><th>F. Dev. Esperada</th><th>Estado</th><th>Acción</th></tr></thead>
+              <tbody id="tbl-prestamos"><tr><td colspan="7" class="loading"><span class="spinner"></span>Cargando...</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- LIBROS -->
+      <div class="view" id="view-libros">
+        <div class="sec-hdr">
+          <div><h2>Libros</h2><p>Catálogo del material bibliográfico</p></div>
+          <button class="btn btn-primary-sm" onclick="openModal('modal-libro')">+ Agregar Libro</button>
+        </div>
+        <div class="card">
+          <div class="card-header">
+            <h3>Catálogo de libros</h3>
+            <div class="search-wrap"><span class="search-icon">🔍</span><input class="search-box" type="text" placeholder="Buscar libro..." oninput="filterTable(this,'tbl-libros')"/></div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>ISBN</th><th>Título</th><th>Autor</th><th>Categoría</th><th>Disponibles</th><th>Estado</th><th>Acción</th></tr></thead>
+              <tbody id="tbl-libros"><tr><td colspan="7" class="loading"><span class="spinner"></span>Cargando...</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- USUARIOS -->
+      <div class="view" id="view-usuarios">
+        <div class="sec-hdr">
+          <div><h2>Usuarios</h2><p>RF04 — Gestión de estudiantes y docentes</p></div>
+          <button class="btn btn-primary-sm" onclick="openModal('modal-usuario')">+ Nuevo Usuario</button>
+        </div>
+        <div class="card">
+          <div class="card-header"><h3>Usuarios registrados</h3></div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>CI</th><th>Nombre</th><th>Tipo</th><th>Grado/Curso</th><th>Teléfono</th><th>Estado</th></tr></thead>
+              <tbody id="tbl-usuarios"><tr><td colspan="6" class="loading"><span class="spinner"></span>Cargando...</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- REPORTES -->
+      <div class="view" id="view-reportes">
+        <div class="sec-hdr">
+          <div><h2>Reportes</h2><p>RF05 — Estadísticas y reportes mensuales exportables</p></div>
+          <button class="btn btn-success" onclick="window.print()">🖨️ Imprimir Reporte</button>
+        </div>
+        <div class="stats-grid">
+          <div class="stat-card"><div class="stat-icon si-blue">📊</div><div><div class="stat-num" id="rep-total">—</div><div class="stat-label">Total préstamos</div></div></div>
+          <div class="stat-card"><div class="stat-icon si-green">↩️</div><div><div class="stat-num" id="rep-devueltos">—</div><div class="stat-label">Devueltos</div></div></div>
+          <div class="stat-card"><div class="stat-icon si-red">👤</div><div><div class="stat-num" id="rep-mora">—</div><div class="stat-label">En mora</div></div></div>
+        </div>
+        <div class="card">
+          <div class="card-header"><h3>📚 Top 5 libros más solicitados</h3></div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Pos.</th><th>Título</th><th>Autor</th><th>Préstamos</th></tr></thead>
+              <tbody id="tbl-top-libros"><tr><td colspan="4" class="loading"><span class="spinner"></span>Cargando...</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </main>
+</div>
+
+<!-- MODAL PRESTAMO -->
+<div class="modal-overlay" id="modal-prestamo">
+  <div class="modal">
+    <div class="modal-header"><h3>📋 Registrar Nuevo Préstamo</h3><button class="btn-close" onclick="closeModal('modal-prestamo')">✕</button></div>
+    <div class="modal-body">
+      <div class="form-grid">
+        <div class="field form-full"><label>Usuario <span class="db-hint">id_usuario FK→USUARIO</span></label><select id="p-usuario"><option value="">Seleccionar usuario activo...</option></select></div>
+        <div class="field form-full"><label>Libro <span class="db-hint">id_libro FK→LIBRO</span></label><select id="p-libro"><option value="">Seleccionar libro disponible...</option></select></div>
+        <div class="field"><label>Fecha Préstamo <span class="db-hint">fecha_prestamo</span></label><input type="date" id="p-fecha-prestamo"/></div>
+        <div class="field"><label>Fecha Devolución <span class="db-hint">fecha_dev_esperada</span></label><input type="date" id="p-fecha-devolucion"/><div class="field-hint">Máximo 7 días calendario</div></div>
+        <div class="field form-full"><label>Observaciones <span class="db-hint">TEXT</span></label><textarea id="p-observaciones" placeholder="Condición del material, notas especiales... (opcional)"></textarea></div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeModal('modal-prestamo')">Cancelar</button>
+      <button class="btn btn-primary-sm" onclick="registrarPrestamo()">💾 Registrar Préstamo</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL LIBRO -->
+<div class="modal-overlay" id="modal-libro">
+  <div class="modal">
+    <div class="modal-header"><h3>📚 Agregar Libro</h3><button class="btn-close" onclick="closeModal('modal-libro')">✕</button></div>
+    <div class="modal-body">
+      <div class="form-grid">
+        <div class="field"><label>ISBN</label><input type="text" id="l-isbn" placeholder="978-..."/></div>
+        <div class="field"><label>Categoría</label><select id="l-categoria"><option>Ingeniería</option><option>Matemáticas</option><option>Ciencias</option><option>Literatura</option><option>Historia</option><option>Otro</option></select></div>
+        <div class="field form-full"><label>Título *</label><input type="text" id="l-titulo" placeholder="Título del libro"/></div>
+        <div class="field"><label>Autor</label><input type="text" id="l-autor" placeholder="Apellido, Nombre"/></div>
+        <div class="field"><label>Editorial</label><input type="text" id="l-editorial" placeholder="Editorial"/></div>
+        <div class="field"><label>Año publicación</label><input type="number" id="l-anio" placeholder="2024"/></div>
+        <div class="field"><label>Cantidad total</label><input type="number" id="l-cantidad" value="1" min="1"/></div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeModal('modal-libro')">Cancelar</button>
+      <button class="btn btn-primary-sm" onclick="agregarLibro()">+ Agregar Libro</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL USUARIO -->
+<div class="modal-overlay" id="modal-usuario">
+  <div class="modal">
+    <div class="modal-header"><h3>👤 Registrar Usuario</h3><button class="btn-close" onclick="closeModal('modal-usuario')">✕</button></div>
+    <div class="modal-body">
+      <div class="form-grid">
+        <div class="field"><label>CI *</label><input type="text" id="u-ci" placeholder="12345678"/></div>
+        <div class="field"><label>Tipo</label><select id="u-tipo"><option value="estudiante">Estudiante</option><option value="docente">Docente</option></select></div>
+        <div class="field form-full"><label>Nombre completo *</label><input type="text" id="u-nombre" placeholder="Apellido, Nombre"/></div>
+        <div class="field"><label>Grado / Curso</label><input type="text" id="u-grado" placeholder="5to A / Matemáticas"/></div>
+        <div class="field"><label>Teléfono</label><input type="text" id="u-telefono" placeholder="70012345"/></div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeModal('modal-usuario')">Cancelar</button>
+      <button class="btn btn-primary-sm" onclick="agregarUsuario()">💾 Registrar</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL DEVOLUCION -->
+<div class="modal-overlay" id="modal-devolucion">
+  <div class="modal">
+    <div class="modal-header"><h3>✅ Registrar Devolución</h3><button class="btn-close" onclick="closeModal('modal-devolucion')">✕</button></div>
+    <div class="modal-body">
+      <p style="font-size:.875rem;color:var(--muted);margin-bottom:1.25rem;">Préstamo ID: <strong id="dev-id-display"></strong></p>
+      <div class="field"><label>Fecha de devolución real <span class="db-hint">fecha_dev_real</span></label><input type="date" id="dev-fecha" oninput="checkMora()"/></div>
+      <div id="dev-mora-alert" style="display:none;margin-top:1rem;padding:.75rem 1rem;background:var(--warning-light);border:1px solid #fcd34d;border-radius:var(--radius);font-size:.825rem;color:var(--warning);">⚠️ <strong>Devolución tardía:</strong> se registrará mora.</div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeModal('modal-devolucion')">Cancelar</button>
+      <button class="btn btn-success" onclick="confirmarDevolucion()">✅ Confirmar Devolución</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const SUPA_URL = 'https://cbedmhmxzcvmxkwgjsri.supabase.co';
+const SUPA_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNiZWRtaG14emN2bXhrd2dqc3JpIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODE4MTg3ODMsImV4cCI6MjA5NzM5NDc4M30.nxh6GtcFfM8nu50pnjYZL1AtUHoT528p1Toll4b3KX8';
+
+const api = async (path, method='GET', body=null) => {
+  const res = await fetch(`${SUPA_URL}/rest/v1/${path}`, {
+    method,
+    headers: { 'apikey': SUPA_KEY, 'Authorization': `Bearer ${SUPA_KEY}`, 'Content-Type': 'application/json', 'Prefer': method==='POST'?'return=representation':'' },
+    body: body ? JSON.stringify(body) : null
+  });
+  if (!res.ok) { const e = await res.json().catch(()=>({})); throw new Error(e.message||`Error ${res.status}`); }
+  return res.status===204 ? null : res.json();
+};
+
+let currentUser=null, librosData=[], usuariosData=[], prestamosData=[];
+
+function toast(msg, type='info') {
+  const icons = {success:'✅', error:'❌', info:'ℹ️'};
+  const el = document.createElement('div');
+  el.className = `toast ${type}`;
+  el.innerHTML = `<span>${icons[type]}</span><span>${msg}</span>`;
+  document.getElementById('toast-container').appendChild(el);
+  setTimeout(()=>el.remove(), 3500);
+}
+
+function switchTab(tab) {
+  document.querySelectorAll('.login-tab').forEach((t,i)=>t.classList.toggle('active',(i===0&&tab==='login')||(i===1&&tab==='register')));
+  document.getElementById('tab-login').style.display = tab==='login'?'block':'none';
+  document.getElementById('tab-register').style.display = tab==='register'?'block':'none';
+}
+
+async function handleLogin() {
+  const email = document.getElementById('login-email').value.trim();
+  const pass = document.getElementById('login-password').value;
+  if (!email||!pass) { toast('Completa todos los campos','error'); return; }
+  const btn = document.getElementById('login-btn');
+  btn.textContent = 'Ingresando...'; btn.disabled = true;
+  try {
+    const res = await fetch(`${SUPA_URL}/auth/v1/token?grant_type=password`, {
+      method:'POST', headers:{'apikey':SUPA_KEY,'Content-Type':'application/json'},
+      body: JSON.stringify({email, password:pass})
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error_description||data.msg||'Credenciales incorrectas');
+    currentUser = { email, name: data.user?.user_metadata?.name||email.split('@')[0], role: data.user?.user_metadata?.role||'Bibliotecaria', token: data.access_token };
+    localStorage.setItem('sigpreb_session', JSON.stringify(currentUser));
+    enterApp();
+  } catch(e) { toast(e.message,'error'); }
+  finally { btn.textContent='Ingresar al Sistema'; btn.disabled=false; }
+}
+
+async function handleRegister() {
+  const name=document.getElementById('reg-name').value.trim();
+  const email=document.getElementById('reg-email').value.trim();
+  const pass=document.getElementById('reg-password').value;
+  const role=document.getElementById('reg-role').value;
+  if (!name||!email||!pass) { toast('Completa todos los campos','error'); return; }
+  if (pass.length<6) { toast('La contraseña debe tener al menos 6 caracteres','error'); return; }
+  try {
+    const res = await fetch(`${SUPA_URL}/auth/v1/signup`, {
+      method:'POST', headers:{'apikey':SUPA_KEY,'Content-Type':'application/json'},
+      body: JSON.stringify({email, password:pass, data:{name,role}})
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.msg||'Error al registrar');
+    toast('¡Cuenta creada! Ahora inicia sesión.','success');
+    switchTab('login');
+    document.getElementById('login-email').value = email;
+  } catch(e) { toast(e.message,'error'); }
+}
+
+function handleLogout() {
+  localStorage.removeItem('sigpreb_session'); currentUser=null;
+  document.getElementById('app').style.display='none';
+  document.getElementById('login-page').style.display='flex';
+  toast('Sesión cerrada','info');
+}
+
+function enterApp() {
+  document.getElementById('login-page').style.display='none';
+  document.getElementById('app').style.display='block';
+  document.getElementById('user-name-display').textContent = currentUser.name;
+  document.getElementById('user-role-display').textContent = currentUser.role;
+  document.getElementById('topbar-role').textContent = currentUser.role;
+  document.getElementById('user-avatar').textContent = currentUser.name.charAt(0).toUpperCase();
+  loadAll();
+}
+
+async function loadAll() {
+  await Promise.all([loadLibros(), loadUsuarios(), loadPrestamos()]);
+  updateDashStats();
+  renderDashPrestamos();
+}
+
+async function loadLibros() { try { librosData = await api('libro?order=id_libro.asc'); renderLibros(); } catch(e){ toast('Error libros: '+e.message,'error'); } }
+async function loadUsuarios() { try { usuariosData = await api('usuario?order=nombre_completo.asc'); renderUsuarios(); } catch(e){ toast('Error usuarios: '+e.message,'error'); } }
+async function loadPrestamos() { try { prestamosData = await api('prestamo?order=id_prestamo.desc'); renderPrestamos(); } catch(e){ toast('Error préstamos: '+e.message,'error'); } }
+
+function updateDashStats() {
+  document.getElementById('stat-libros').textContent = librosData.length;
+  document.getElementById('stat-disponibles').textContent = librosData.filter(l=>l.cantidad_disponible>0).length;
+  document.getElementById('stat-activos').textContent = prestamosData.filter(p=>p.estado==='activo').length;
+  document.getElementById('stat-mora').textContent = prestamosData.filter(p=>p.estado==='mora').length;
+}
+
+function getU(id){return usuariosData.find(u=>u.id_usuario===id);}
+function getL(id){return librosData.find(l=>l.id_libro===id);}
+
+function badge(estado) {
+  const map={activo:'bb',devuelto:'bg',mora:'br',disponible:'bg',prestado:'by',baja:'bgr',activo:'bb'};
+  return `<span class="badge ${map[estado]||'bgr'}">${estado}</span>`;
+}
+
+function renderDashPrestamos() {
+  const tb=document.getElementById('dash-prestamos');
+  const list=prestamosData.slice(0,8);
+  if(!list.length){tb.innerHTML='<tr><td colspan="5" class="empty">Sin préstamos registrados aún</td></tr>';return;}
+  tb.innerHTML=list.map(p=>`<tr><td>${getU(p.id_usuario)?.nombre_completo||'—'}</td><td style="max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${getL(p.id_libro)?.titulo||'—'}</td><td>${p.fecha_prestamo}</td><td>${p.fecha_devolucion_esperada}</td><td>${badge(p.estado)}</td></tr>`).join('');
+}
+
+function renderPrestamos() {
+  const tb=document.getElementById('tbl-prestamos');
+  if(!prestamosData.length){tb.innerHTML='<tr><td colspan="7" class="empty">Sin préstamos</td></tr>';return;}
+  tb.innerHTML=prestamosData.map(p=>{
+    const devBtn=(p.estado==='activo'||p.estado==='mora')?`<button class="btn btn-success" style="padding:.3rem .65rem;font-size:.75rem;" onclick="openDevolucion(${p.id_prestamo},'${p.fecha_devolucion_esperada}')">↩ Devolver</button>`:'';
+    return `<tr><td style="font-family:var(--mono);font-size:.75rem;color:var(--muted)">#${p.id_prestamo}</td><td>${getU(p.id_usuario)?.nombre_completo||'—'}</td><td style="max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${getL(p.id_libro)?.titulo||'—'}</td><td>${p.fecha_prestamo}</td><td>${p.fecha_devolucion_esperada}</td><td>${badge(p.estado)}</td><td>${devBtn}</td></tr>`;
+  }).join('');
+}
+
+function renderLibros() {
+  const tb=document.getElementById('tbl-libros');
+  if(!librosData.length){tb.innerHTML='<tr><td colspan="7" class="empty">Sin libros registrados</td></tr>';return;}
+  tb.innerHTML=librosData.map(l=>`<tr><td style="font-family:var(--mono);font-size:.75rem;">${l.isbn||'—'}</td><td><strong>${l.titulo}</strong></td><td>${l.autor||'—'}</td><td>${l.categoria||'—'}</td><td style="font-weight:700;color:${l.cantidad_disponible>0?'var(--success)':'var(--danger)'};">${l.cantidad_disponible}/${l.cantidad_total}</td><td>${badge(l.estado)}</td><td><button class="btn btn-ghost" style="padding:.3rem .65rem;font-size:.75rem;" onclick="eliminarLibro(${l.id_libro})">🗑</button></td></tr>`).join('');
+}
+
+function renderUsuarios() {
+  const tb=document.getElementById('tbl-usuarios');
+  if(!usuariosData.length){tb.innerHTML='<tr><td colspan="6" class="empty">Sin usuarios registrados</td></tr>';return;}
+  tb.innerHTML=usuariosData.map(u=>`<tr><td style="font-family:var(--mono);font-size:.8rem;">${u.ci}</td><td><strong>${u.nombre_completo}</strong></td><td><span class="badge ${u.tipo_usuario==='docente'?'bb':'bgr'}">${u.tipo_usuario}</span></td><td>${u.grado_curso||'—'}</td><td>${u.telefono_contacto||'—'}</td><td>${badge(u.estado)}</td></tr>`).join('');
+}
+
+function populateSelects() {
+  document.getElementById('p-usuario').innerHTML='<option value="">Seleccionar usuario activo...</option>'+usuariosData.filter(u=>u.estado==='activo').map(u=>`<option value="${u.id_usuario}">${u.nombre_completo} (${u.tipo_usuario})</option>`).join('');
+  document.getElementById('p-libro').innerHTML='<option value="">Seleccionar libro disponible...</option>'+librosData.filter(l=>l.cantidad_disponible>0).map(l=>`<option value="${l.id_libro}">${l.titulo}</option>`).join('');
+}
+
+async function registrarPrestamo() {
+  const uid=document.getElementById('p-usuario').value;
+  const lid=document.getElementById('p-libro').value;
+  const fp=document.getElementById('p-fecha-prestamo').value;
+  const fd=document.getElementById('p-fecha-devolucion').value;
+  if(!uid||!lid||!fp||!fd){toast('Completa todos los campos obligatorios','error');return;}
+  const diff=(new Date(fd)-new Date(fp))/86400000;
+  if(diff<1||diff>7){toast('La devolución debe ser entre 1 y 7 días','error');return;}
+  try {
+    await api('prestamo','POST',{id_usuario:+uid,id_libro:+lid,fecha_prestamo:fp,fecha_devolucion_esperada:fd,observaciones:document.getElementById('p-observaciones').value||null,estado:'activo'});
+    const lib=getL(+lid);
+    await api(`libro?id_libro=eq.${lid}`,'PATCH',{cantidad_disponible:lib.cantidad_disponible-1,estado:lib.cantidad_disponible-1===0?'prestado':'disponible'});
+    toast('Préstamo registrado correctamente ✅','success');
+    closeModal('modal-prestamo');
+    await loadAll();
+  } catch(e){toast('Error: '+e.message,'error');}
+}
+
+let devId=null, devFechaEsp=null;
+function openDevolucion(id, fEsp) {
+  devId=id; devFechaEsp=fEsp;
+  document.getElementById('dev-id-display').textContent=id;
+  document.getElementById('dev-fecha').value=new Date().toISOString().split('T')[0];
+  document.getElementById('dev-mora-alert').style.display='none';
+  openModal('modal-devolucion');
+}
+function checkMora() {
+  const fd=document.getElementById('dev-fecha').value;
+  document.getElementById('dev-mora-alert').style.display=(fd&&new Date(fd)>new Date(devFechaEsp))?'block':'none';
+}
+async function confirmarDevolucion() {
+  const fd=document.getElementById('dev-fecha').value;
+  if(!fd){toast('Selecciona la fecha','error');return;}
+  const mora=new Date(fd)>new Date(devFechaEsp);
+  const p=prestamosData.find(x=>x.id_prestamo===devId);
+  try {
+    await api(`prestamo?id_prestamo=eq.${devId}`,'PATCH',{fecha_devolucion_real:fd,estado:mora?'mora':'devuelto'});
+    const lib=getL(p.id_libro);
+    await api(`libro?id_libro=eq.${p.id_libro}`,'PATCH',{cantidad_disponible:lib.cantidad_disponible+1,estado:'disponible'});
+    toast(mora?'⚠️ Devuelto con mora registrada':'✅ Devolución exitosa',mora?'info':'success');
+    closeModal('modal-devolucion');
+    await loadAll();
+  } catch(e){toast('Error: '+e.message,'error');}
+}
+
+async function agregarLibro() {
+  const titulo=document.getElementById('l-titulo').value.trim();
+  if(!titulo){toast('El título es obligatorio','error');return;}
+  const qty=parseInt(document.getElementById('l-cantidad').value)||1;
+  try {
+    await api('libro','POST',{isbn:document.getElementById('l-isbn').value||null,titulo,autor:document.getElementById('l-autor').value||null,editorial:document.getElementById('l-editorial').value||null,anio_publicacion:parseInt(document.getElementById('l-anio').value)||null,categoria:document.getElementById('l-categoria').value,cantidad_total:qty,cantidad_disponible:qty,estado:'disponible'});
+    toast('Libro agregado ✅','success');
+    closeModal('modal-libro');
+    await loadLibros();
+  } catch(e){toast('Error: '+e.message,'error');}
+}
+
+async function agregarUsuario() {
+  const ci=document.getElementById('u-ci').value.trim();
+  const nombre=document.getElementById('u-nombre').value.trim();
+  if(!ci||!nombre){toast('CI y nombre son obligatorios','error');return;}
+  try {
+    await api('usuario','POST',{ci,nombre_completo:nombre,tipo_usuario:document.getElementById('u-tipo').value,grado_curso:document.getElementById('u-grado').value||null,telefono_contacto:document.getElementById('u-telefono').value||null,fecha_registro:new Date().toISOString().split('T')[0],estado:'activo'});
+    toast('Usuario registrado ✅','success');
+    closeModal('modal-usuario');
+    await loadUsuarios();
+  } catch(e){toast('Error: '+e.message,'error');}
+}
+
+async function eliminarLibro(id) {
+  if(!confirm('¿Eliminar este libro?'))return;
+  try { await api(`libro?id_libro=eq.${id}`,'DELETE'); toast('Libro eliminado','info'); await loadLibros(); }
+  catch(e){toast('Error: '+e.message,'error');}
+}
+
+async function loadReportes() {
+  await loadPrestamos();
+  document.getElementById('rep-total').textContent=prestamosData.length;
+  document.getElementById('rep-devueltos').textContent=prestamosData.filter(p=>p.estado==='devuelto').length;
+  document.getElementById('rep-mora').textContent=prestamosData.filter(p=>p.estado==='mora').length;
+  const cnt={};
+  prestamosData.forEach(p=>{cnt[p.id_libro]=(cnt[p.id_libro]||0)+1;});
+  const top=Object.entries(cnt).sort((a,b)=>b[1]-a[1]).slice(0,5);
+  const tb=document.getElementById('tbl-top-libros');
+  if(!top.length){tb.innerHTML='<tr><td colspan="4" class="empty">Sin datos aún</td></tr>';return;}
+  tb.innerHTML=top.map(([id,c],i)=>{const l=getL(+id);return`<tr><td><strong>#${i+1}</strong></td><td>${l?.titulo||'—'}</td><td>${l?.autor||'—'}</td><td style="font-family:var(--mono);font-weight:700;color:var(--accent)">${c}</td></tr>`;}).join('');
+}
+
+const viewTitles={dashboard:'Dashboard',prestamos:'Préstamos',libros:'Libros',usuarios:'Usuarios',reportes:'Reportes'};
+function showView(name) {
+  document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active'));
+  document.getElementById('view-'+name).classList.add('active');
+  document.querySelectorAll('.nav-item').forEach(n=>{if(n.textContent.toLowerCase().includes(name==='dashboard'?'dash':name.slice(0,4)))n.classList.add('active');});
+  document.getElementById('page-title').textContent=viewTitles[name];
+  if(name==='reportes')loadReportes();
+}
+
+function openModal(id) {
+  if(id==='modal-prestamo'){
+    const t=new Date().toISOString().split('T')[0];
+    const mx=new Date();mx.setDate(mx.getDate()+7);
+    document.getElementById('p-fecha-prestamo').value=t;
+    document.getElementById('p-fecha-devolucion').value=mx.toISOString().split('T')[0];
+    document.getElementById('p-observaciones').value='';
+    populateSelects();
+  }
+  document.getElementById(id).classList.add('open');
+}
+function closeModal(id){document.getElementById(id).classList.remove('open');}
+document.querySelectorAll('.modal-overlay').forEach(m=>m.addEventListener('click',e=>{if(e.target===m)m.classList.remove('open');}));
+
+function filterTable(inp, tbId) {
+  const val=inp.value.toLowerCase();
+  document.querySelectorAll(`#${tbId} tr`).forEach(tr=>{tr.style.display=tr.textContent.toLowerCase().includes(val)?'':'none';});
+}
+
+// Init
+window.addEventListener('DOMContentLoaded',()=>{
+  const s=localStorage.getItem('sigpreb_session');
+  if(s){currentUser=JSON.parse(s);enterApp();}
+});
+</script>
+</body>
+</html>
